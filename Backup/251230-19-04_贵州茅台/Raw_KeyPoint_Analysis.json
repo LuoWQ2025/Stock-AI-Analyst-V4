@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "agent": "KeyPointAnalyst",
+  "model": "qvq-max-latest",
+  "inputs": {
+    "stock_name": "贵州茅台",
+    "stock_code": "600519.SH",
+    "end_date": "2025-12-29",
+    "images": {
+      "day_Line": true,
+      "5days_Line": true,
+      "120days_KLine": true
+    }
+  },
+  "generated_at": "2025-12-30 18:59:58",
+  "raw_text": "```json\n{\n  \"timeframes\": {\n    \"intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"早盘\",\n          \"type\": \"支撑位\",\n          \"price_action\": \"窄幅震荡\",\n          \"volume_action\": \"缩量\",\n          \"evidence\": \"价格多次测试未破\",\n          \"implication\": \"短期企稳信号\",\n          \"confidence\": 0.8\n        },\n        {\n          \"position\": \"尾盘\",\n          \"type\": \"突破尝试\",\n          \"price_action\": \"小幅拉升\",\n          \"volume_action\": \"温和放量\",\n          \"evidence\": \"收盘价接近当日高位\",\n          \"implication\": \"多头试探性进攻\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"全天维持箱体震荡，尾盘出现弱反弹\",\n      \"trend_state\": \"横向整理\"\n    },\n    \"5d_intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"本周初\",\n          \"type\": \"跳空缺口\",\n          \"price_action\": \"低开后回升\",\n          \"volume_action\": \"显著放量\",\n          \"evidence\": \"缺口未回补\",\n          \"implication\": \"空头主动出击后遇抵抗\",\n          \"confidence\": 0.9\n        },\n        {\n          \"position\": \"近两日\",\n          \"type\": \"收敛三角形\",\n          \"price_action\": \"振幅收窄\",\n          \"volume_action\": \"逐级萎缩\",\n          \"evidence\": \"上下影线缩短\",\n          \"implication\": \"观望情绪主导\",\n          \"confidence\": 0.8\n        }\n      ],\n      \"structure_summary\": \"周初剧烈波动后进入缩量僵持\",\n      \"trend_state\": \"弱势平衡\"\n    },\n    \"120d_daily\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"2023Q4\",\n          \"type\": \"头肩顶右肩\",\n          \"price_action\": \"平台式下跌\",\n          \"volume_action\": \"堆量转缩量\",\n          \"evidence\": \"颈线位反复承压\",\n          \"implication\": \"中期 downtrend 确认\",\n          \"confidence\": 0.95\n        },\n        {\n          \"position\": \"近期\",\n          \"type\": \"BOLL 下轨附近\",\n          \"price_action\": \"跌势趋缓\",\n          \"volume_action\": \"地量水平\",\n          \"evidence\": \"MACD 底背离雏形\",\n          \"implication\": \"超卖区技术修复需求\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"长期 downtrend 中的阶段性超卖修复\",\n      \"trend_state\": \"空头掌控\"\n    }\n  },\n  \"overall_trend\": {\n    \"bias\": \"bearish\",\n    \"confidence\": 0.85,\n    \"reason\": \"多重时间周期均显示空头占优，仅存在短期技术性反抽可能\"\n  },\n  \"uncertainties\": [],\n  \"notes_for_analyst\": \"关注 1380-1390 区域支撑有效性，若有效跌破则 downtrend 加速；反之可能出现周线级别反弹\"\n}\n```",
+  "meta": {
+    "region": "cn",
+    "stream": true,
+    "images_count": 3,
+    "parse_error": null
+  },
+  "error": null
+}

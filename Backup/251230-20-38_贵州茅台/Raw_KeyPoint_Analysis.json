@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "agent": "KeyPointAnalyst",
+  "model": "qvq-max-latest",
+  "inputs": {
+    "stock_name": "贵州茅台",
+    "stock_code": "600519.SH",
+    "end_date": "2025-12-29",
+    "images": {
+      "day_Line": true,
+      "5days_Line": true,
+      "120days_KLine": true
+    }
+  },
+  "generated_at": "2025-12-30 20:34:28",
+  "raw_text": "```json\n{\n  \"timeframes\": {\n    \"intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"早盘\",\n          \"type\": \"阻力位\",\n          \"price_action\": \"触顶后回落\",\n          \"volume_action\": \"放量\",\n          \"evidence\": \"价格触及高位后快速下跌，成交量放大\",\n          \"implication\": \"短期抛压显现\",\n          \"confidence\": 0.8\n        },\n        {\n          \"position\": \"午后\",\n          \"type\": \"支撑位\",\n          \"price_action\": \"企稳反弹\",\n          \"volume_action\": \"缩量\",\n          \"evidence\": \"价格跌至低位后横盘，成交量减少\",\n          \"implication\": \"买盘承接力弱\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"日内呈现冲高回落再横盘的窄幅震荡\",\n      \"trend_state\": \"横向整理\"\n    },\n    \"5d_intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"周初\",\n          \"type\": \"跳空缺口\",\n          \"price_action\": \"低开高走\",\n          \"volume_action\": \"温和放量\",\n          \"evidence\": \"价格跳空低开后逐步回升，成交量较前日增加\",\n          \"implication\": \"空头力量释放后多头反攻\",\n          \"confidence\": 0.75\n        },\n        {\n          \"position\": \"周四\",\n          \"type\": \"压力测试\",\n          \"price_action\": \"触及前高后回落\",\n          \"volume_action\": \"显著放量\",\n          \"evidence\": \"价格接近前期高点时遭遇抛售，成交量骤增\",\n          \"implication\": \"上方压力较强\",\n          \"confidence\": 0.8\n        }\n      ],\n      \"structure_summary\": \"周内先抑后扬再承压，形成小箱体震荡\",\n      \"trend_state\": \"弱势反弹\"\n    },\n    \"120d_daily\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"9月-11月\",\n          \"type\": \"上升通道\",\n          \"price_action\": \"沿均线攀升\",\n          \"volume_action\": \"逐级放量\",\n          \"evidence\": \"价格持续突破均线压制，成交量配合放大\",\n          \"implication\": \"中期上涨趋势\",\n          \"confidence\": 0.9\n        },\n        {\n          \"position\": \"12月\",\n          \"type\": \"双重顶\",\n          \"price_action\": \"两次冲击高点失败\",\n          \"volume_action\": \"背离缩量\",\n          \"evidence\": \"第二次上攻时成交量未超越首次高点\",\n          \"implication\": \"趋势转弱信号\",\n          \"confidence\": 0.85\n        }\n      ],\n      \"structure_summary\": \"长期上升趋势转入高位震荡，近期出现顶部迹象\",\n      \"trend_state\": \"高位盘整\"\n    }\n  },\n  \"overall_trend\": {\n    \"bias\": \"neutral_with_caution\",\n    \"confidence\": 0.7,\n    \"reason\": \"短期回调叠加长期高位震荡，需警惕趋势反转风险\"\n  },\n  \"uncertainties\": [],\n  \"notes_for_analyst\": \"关注12月成交量萎缩是否引发更大级别调整，留意下方关键支撑位有效性\"\n}\n```",
+  "meta": {
+    "region": "cn",
+    "stream": true,
+    "images_count": 3,
+    "parse_error": null
+  },
+  "error": null
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "agent": "KeyPointAnalyst",
+  "model": "qvq-max-latest",
+  "inputs": {
+    "stock_name": "贵州茅台",
+    "stock_code": "600519.SH",
+    "end_date": "2025-12-29",
+    "images": {
+      "day_Line": true,
+      "5days_Line": true,
+      "120days_KLine": true
+    }
+  },
+  "generated_at": "2025-12-30 20:24:04",
+  "raw_text": "```json\n{\n  \"timeframes\": {\n    \"intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"早盘高点\",\n          \"type\": \"阻力位\",\n          \"price_action\": \"触顶后回落\",\n          \"volume_action\": \"放量\",\n          \"evidence\": \"价格触及高位后快速回调，成交量放大\",\n          \"implication\": \"短期抛压显现\",\n          \"confidence\": 0.8\n        },\n        {\n          \"position\": \"午盘低位\",\n          \"type\": \"支撑位\",\n          \"price_action\": \"企稳反弹\",\n          \"volume_action\": \"缩量\",\n          \"evidence\": \"价格跌至低位后缩量横盘\",\n          \"implication\": \"买盘承接力弱\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"横向震荡，上下空间有限\",\n      \"trend_state\": \"neutral\"\n    },\n    \"5d_intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"近期高点\",\n          \"type\": \"压力位\",\n          \"price_action\": \"多次测试未突破\",\n          \"volume_action\": \"放量滞涨\",\n          \"evidence\": \"价格接近前高时成交量放大但未能突破\",\n          \"implication\": \"上方抛压沉重\",\n          \"confidence\": 0.9\n        },\n        {\n          \"position\": \"当前低点\",\n          \"type\": \"短期低点\",\n          \"price_action\": \"加速下跌\",\n          \"volume_action\": \"放量\",\n          \"evidence\": \"尾盘跳水伴随成交量放大\",\n          \"implication\": \"恐慌性抛售\",\n          \"confidence\": 0.8\n        }\n      ],\n      \"structure_summary\": \"短期 downtrend 加剧\",\n      \"trend_state\": \"bearish\"\n    },\n    \"120d_daily\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"长期均线群\",\n          \"type\": \"压制区\",\n          \"price_action\": \"持续受压\",\n          \"volume_action\": \"缩量阴跌\",\n          \"evidence\": \"价格长期位于多条均线下方，成交量低迷\",\n          \"implication\": \"空头主导市场\",\n          \"confidence\": 0.95\n        },\n        {\n          \"position\": \"MACD 负值区域\",\n          \"type\": \"弱势信号\",\n          \"price_action\": \"绿柱扩张\",\n          \"volume_action\": \"无明显放量\",\n          \"evidence\": \"MACD 指标持续下行，无底背离迹象\",\n          \"implication\": \"趋势未见逆转\",\n          \"confidence\": 0.9\n        }\n      ],\n      \"structure_summary\": \"长期 downtrend 明显\",\n      \"trend_state\": \"bearish\"\n    }\n  },\n  \"overall_trend\": {\n    \"bias\": \"bearish\",\n    \"confidence\": 0.85,\n    \"reason\": \"短期加速下跌叠加长期 downtrend 确认\"\n  },\n  \"uncertainties\": [],\n  \"notes_for_analyst\": \"关注能否守住当前低点，若跌破可能引发更大跌幅；需结合政策面消息验证技术面信号\"\n}\n```",
+  "meta": {
+    "region": "cn",
+    "stream": true,
+    "images_count": 3,
+    "parse_error": null
+  },
+  "error": null
+}

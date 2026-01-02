@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "agent": "KeyPointAnalyst",
+  "model": "qvq-max-latest",
+  "inputs": {
+    "stock_name": "贵州茅台",
+    "stock_code": "600519.SH",
+    "end_date": "2025-12-29",
+    "images": {
+      "day_Line": true,
+      "5days_Line": true,
+      "120days_KLine": true
+    }
+  },
+  "generated_at": "2025-12-30 17:21:06",
+  "raw_text": "```json\n{\n  \"timeframes\": {\n    \"intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"早盘\",\n          \"type\": \"高开低走\",\n          \"price_action\": \"快速下探后回升\",\n          \"volume_action\": \"放量\",\n          \"evidence\": \"开盘跳空后迅速回补缺口\",\n          \"implication\": \"多空博弈激烈\",\n          \"confidence\": 0.8\n        },\n        {\n          \"position\": \"午盘\",\n          \"type\": \"横盘震荡\",\n          \"price_action\": \"窄幅波动\",\n          \"volume_action\": \"缩量\",\n          \"evidence\": \"成交柱明显缩短\",\n          \"implication\": \"观望情绪主导\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"日内呈现高开低走后横盘特征\",\n      \"trend_state\": \"横向整理\"\n    },\n    \"5d_intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"近两日\",\n          \"type\": \"连续阴线\",\n          \"price_action\": \"逐级走低\",\n          \"volume_action\": \"温和放量\",\n          \"evidence\": \"K线实体逐渐拉长\",\n          \"implication\": \"空头占优\",\n          \"confidence\": 0.85\n        },\n        {\n          \"position\": \"周初\",\n          \"type\": \"跳空缺口\",\n          \"price_action\": \"向上突破未遂\",\n          \"volume_action\": \"显著放大\",\n          \"evidence\": \"长上影线伴随天量\",\n          \"implication\": \"上方压力沉重\",\n          \"confidence\": 0.9\n        }\n      ],\n      \"structure_summary\": \"短期形成小级别下降通道\",\n      \"trend_state\": \"弱势回调\"\n    },\n    \"120d_daily\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"近期\",\n          \"type\": \"均线死叉\",\n          \"price_action\": \"跌破多条均线\",\n          \"volume_action\": \"阶段性放量\",\n          \"evidence\": \"5日/10日均线向下穿越60日线\",\n          \"implication\": \"中期趋势转弱\",\n          \"confidence\": 0.95\n        },\n        {\n          \"position\": \"历史高位\",\n          \"type\": \"密集成交区\",\n          \"price_action\": \"反复试探失败\",\n          \"volume_action\": \"巨量堆积\",\n          \"evidence\": \"顶部箱体震荡遗留大量套牢盘\",\n          \"implication\": \"上方抛压显著\",\n          \"confidence\": 0.9\n        }\n      ],\n      \"structure_summary\": \"长期头部形态确立\",\n      \"trend_state\": \"趋势转空\"\n    }\n  },\n  \"overall_trend\": {\n    \"bias\": \"bearish\",\n    \"confidence\": 0.85,\n    \"reason\": \"短期回调叠加中期趋势反转信号\"\n  },\n  \"uncertainties\": [\"成交量能否有效放大确认趋势\"],\n  \"notes_for_analyst\": \"关注20日均线支撑有效性及MACD绿柱扩张情况\"\n}\n```",
+  "meta": {
+    "region": "cn",
+    "stream": true,
+    "images_count": 3,
+    "parse_error": null
+  },
+  "error": null
+}

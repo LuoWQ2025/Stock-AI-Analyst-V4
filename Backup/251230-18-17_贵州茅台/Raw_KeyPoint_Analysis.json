@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "agent": "KeyPointAnalyst",
+  "model": "qvq-max-latest",
+  "inputs": {
+    "stock_name": "贵州茅台",
+    "stock_code": "600519.SH",
+    "end_date": "2025-12-29",
+    "images": {
+      "day_Line": true,
+      "5days_Line": true,
+      "120days_KLine": true
+    }
+  },
+  "generated_at": "2025-12-30 18:17:04",
+  "raw_text": "```json\n{\n  \"timeframes\": {\n    \"intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"早盘\",\n          \"type\": \"阻力位\",\n          \"price_action\": \"触顶后回落\",\n          \"volume_action\": \"放量\",\n          \"evidence\": \"价格触及高位后快速下跌，成交量放大\",\n          \"implication\": \"短期抛压显现\",\n          \"confidence\": 0.8\n        },\n        {\n          \"position\": \"午后\",\n          \"type\": \"支撑位\",\n          \"price_action\": \"企稳反弹\",\n          \"volume_action\": \"缩量\",\n          \"evidence\": \"价格跌至低位后横盘，成交量减少\",\n          \"implication\": \"买盘承接力不足\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"日内呈窄幅震荡，上下空间受限\",\n      \"trend_state\": \"横向整理\"\n    },\n    \"5d_intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"周初\",\n          \"type\": \"跳空缺口\",\n          \"price_action\": \"低开高走\",\n          \"volume_action\": \"温和放量\",\n          \"evidence\": \"价格跳空低开后逐步回升，成交量较前日增加\",\n          \"implication\": \"空头力量释放后多头反攻\",\n          \"confidence\": 0.6\n        },\n        {\n          \"position\": \"周四\",\n          \"type\": \"假突破\",\n          \"price_action\": \"冲高回落\",\n          \"volume_action\": \"显著放量\",\n          \"evidence\": \"价格突破前高后迅速回撤，成交量异常放大\",\n          \"implication\": \"上方压力强劲\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"短期反弹遇阻，形成M顶形态\",\n      \"trend_state\": \"弱势反弹\"\n    },\n    \"120d_daily\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"2023年中\",\n          \"type\": \"平台破位\",\n          \"price_action\": \"跌破长期均线\",\n          \"volume_action\": \"持续缩量\",\n          \"evidence\": \"价格向下穿越多条长期均线，成交量逐步萎缩\",\n          \"implication\": \"趋势转弱信号\",\n          \"confidence\": 0.9\n        },\n        {\n          \"position\": \"近期\",\n          \"type\": \"超跌反弹\",\n          \"price_action\": \"底部抬升\",\n          \"volume_action\": \"地量水平\",\n          \"evidence\": \"价格脱离最低点后横向移动，成交量维持极低水平\",\n          \"implication\": \"观望情绪浓厚\",\n          \"confidence\": 0.8\n        }\n      ],\n      \"structure_summary\": \"长期 downtrend 中的底部构筑阶段\",\n      \"trend_state\": \"空头主导\"\n    }\n  },\n  \"overall_trend\": {\n    \"bias\": \"bearish\",\n    \"confidence\": 0.75,\n    \"reason\": \"长期均线压制+短期反弹乏力+成交量不配合\"\n  },\n  \"uncertainties\": [],\n  \"notes_for_analyst\": \"关注20日均线压力及成交量变化，若放量突破则可能改变短期趋势\"\n}\n```",
+  "meta": {
+    "region": "cn",
+    "stream": true,
+    "images_count": 3,
+    "parse_error": null
+  },
+  "error": null
+}

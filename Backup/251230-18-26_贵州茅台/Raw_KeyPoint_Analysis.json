@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "agent": "KeyPointAnalyst",
+  "model": "qvq-max-latest",
+  "inputs": {
+    "stock_name": "贵州茅台",
+    "stock_code": "600519.SH",
+    "end_date": "2025-12-29",
+    "images": {
+      "day_Line": true,
+      "5days_Line": true,
+      "120days_KLine": true
+    }
+  },
+  "generated_at": "2025-12-30 18:23:07",
+  "raw_text": "```json\n{\n  \"timeframes\": {\n    \"intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"早盘\",\n          \"type\": \"高开低走\",\n          \"price_action\": \"快速下探后回升\",\n          \"volume_action\": \"放量\",\n          \"evidence\": \"开盘跳空后迅速回补缺口\",\n          \"implication\": \"多空博弈激烈\",\n          \"confidence\": 0.8\n        },\n        {\n          \"position\": \"午盘\",\n          \"type\": \"横盘震荡\",\n          \"price_action\": \"窄幅波动\",\n          \"volume_action\": \"缩量\",\n          \"evidence\": \"成交柱明显缩短\",\n          \"implication\": \"观望情绪主导\",\n          \"confidence\": 0.7\n        }\n      ],\n      \"structure_summary\": \"日内呈箱体震荡格局，上下影线较短\",\n      \"trend_state\": \"横向整理\"\n    },\n    \"5d_intraday\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"本周初\",\n          \"type\": \"跳空缺口\",\n          \"price_action\": \"低开低走\",\n          \"volume_action\": \"放量\",\n          \"evidence\": \"首日长阴线伴随密集成交\",\n          \"implication\": \"空头主动出击\",\n          \"confidence\": 0.9\n        },\n        {\n          \"position\": \"周中\",\n          \"type\": \"反弹受阻\",\n          \"price_action\": \"触及前高回落\",\n          \"volume_action\": \"量能不济\",\n          \"evidence\": \"阳线实体弱于阴线\",\n          \"implication\": \"上方压力显著\",\n          \"confidence\": 0.8\n        }\n      ],\n      \"structure_summary\": \"短期形成下跌中继形态\",\n      \"trend_state\": \"短期下行\"\n    },\n    \"120d_daily\": {\n      \"detected\": true,\n      \"key_points\": [\n        {\n          \"position\": \"半年线附近\",\n          \"type\": \"支撑位\",\n          \"price_action\": \"多次触底反弹\",\n          \"volume_action\": \"地量水平\",\n          \"evidence\": \"K线实体缩小且集中分布\",\n          \"implication\": \"底部区域巩固\",\n          \"confidence\": 0.7\n        },\n        {\n          \"position\": \"年线附近\",\n          \"type\": \"阻力位\",\n          \"price_action\": \"反复冲击未果\",\n          \"volume_action\": \"脉冲式放量\",\n          \"evidence\": \"长上影线密集出现\",\n          \"implication\": \"上方抛压沉重\",\n          \"confidence\": 0.8\n        }\n      ],\n      \"structure_summary\": \"中期呈收敛三角形整理\",\n      \"trend_state\": \"长期下行\"\n    }\n  },\n  \"overall_trend\": {\n    \"bias\": \"bearish\",\n    \"confidence\": 0.75,\n    \"reason\": \"短期跌破关键支撑且量能配合，长期均线空头排列\"\n  },\n  \"uncertainties\": [],\n  \"notes_for_analyst\": \"关注年线得失对趋势转折的影响，警惕政策面突发因素\"\n}\n```",
+  "meta": {
+    "region": "cn",
+    "stream": true,
+    "images_count": 3,
+    "parse_error": null
+  },
+  "error": null
+}
