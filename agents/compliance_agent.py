@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from core.schemas import Context
-from clients.qwen_vl_client import call_kline_keypoints_qvq
+from core.LLM_router import call_llm
 
 
 COMPLIANCE_SYSTEM_PROMPT = """
@@ -108,25 +108,32 @@ COMPLIANCE_USER_PROMPT = """
 
 async def run_compliance_agent(ctx: Context) -> Context:
     try:
-        analyst_text = ctx.Raw_Market_Analysis.get("raw_text")
+        analyst_data = ctx.Raw_Market_Analysis or {}
+        analyst_text = None
+        if isinstance(analyst_data, dict):
+            analyst_text = (
+                analyst_data.get("raw_text")
+                or analyst_data.get("final_text")
+                or analyst_data.get("text")
+            )
 
         if not analyst_text:
             raise RuntimeError("Raw_Market_Analysis.raw_text is empty")
 
-        result = call_kline_keypoints_qvq(
-            model="qvq-max-latest",
-            api_key_env="DASHSCOPE_API_KEY",
-            image_paths=[],          # ✅ 合规Agent不需要图
+        result = call_llm(
+            model_profile=ctx.input.model_profile,
             system_prompt=COMPLIANCE_SYSTEM_PROMPT,
             user_prompt=COMPLIANCE_USER_PROMPT + "\n\n" + analyst_text,
-            region="cn",
+            images=[],  # ✅ 合规Agent不需要图
             stream=True,
         )
 
         ctx.Market_Analysis = {
             "schema_version": "1.0",
             "agent": "ComplianceAgent",
-            "model": "qvq-max-latest",
+            "model_profile": result.get("model_profile"),
+            "provider": result.get("provider"),
+            "model": result.get("model", "unknown"),
             "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "final_text": result.get("text"),
             "error": None,

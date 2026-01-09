@@ -223,7 +223,10 @@ def call_llm(
             result["model_profile"] = model_profile
             result["provider"] = provider
             result["model"] = model
-            result["images_used"] = False  # DeepSeek 不支持图片
+            result["supports_vision"] = supports_vision
+            result["images_provided"] = images_provided
+            result["images_used"] = 0  # DeepSeek 不支持图片
+            result["warnings"] = warnings
             
             return result
         
