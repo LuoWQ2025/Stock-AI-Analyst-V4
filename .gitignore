@@ -1,4 +1,36 @@
-__*
-.env
+__pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+# Local env / secrets
+.env
+.env.*
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# OS / IDE
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Project generated artifacts
+Backup/
+outputs/
+
+# Generated chart images (keep inputs/*.csv)
+inputs/*.png
+inputs/*.jpg
+inputs/*.jpeg
+
+# Misc
+*.bak

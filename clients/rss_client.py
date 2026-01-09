@@ -50,6 +50,13 @@ def search_google_rss(query: str, days: int = 30, max_items: int = 20):
         except Exception:
             pass
 
+        # ✅ 过滤低质量来源：雪球
+        # 说明：Google News RSS 的 source.title 通常会落为站点名（如“雪球”）。
+        # 这里在源头过滤，避免后续 Agent 被低质量/噪声信息污染。
+        source_str = (source_title or "").strip()
+        if "雪球" in source_str or "xueqiu" in source_str.lower():
+            continue
+
         summary = _truncate(_clean_text(entry.get("summary", "")), max_len=220)
 
         # ✅ 单条新闻只保留 4 个字段（你要的标准模式）

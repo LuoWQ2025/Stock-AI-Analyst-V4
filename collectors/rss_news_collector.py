@@ -34,12 +34,23 @@ async def run_rss_news_collector(ctx: Context) -> Context:
 
     try:
         for q in queries:
-            all_items.extend(search_google_rss(query=q, days=days, max_items=20))
+            all_items.extend(search_google_rss(query=q, days=days, max_items=30))
 
         all_items = _deduplicate(all_items)
 
+        # ✅ 兜底过滤：避免未来 source 字段格式变化导致漏网
+        all_items = [
+            it
+            for it in all_items
+            if "雪球" not in ((it.get("source") or "").strip())
+            and "xueqiu" not in ((it.get("source") or "").strip()).lower()
+        ]
+
         # 按时间倒序（字符串格式 YYYY-MM-DD HH:MM:SS 可直接排序）
         all_items.sort(key=lambda x: x.get("news_time", ""), reverse=True)
+
+        # ✅ 合并后最终封顶 40 条（排除/去重后仍尽量保留最新资讯）
+        all_items = all_items[:40]
 
         # ✅ Raw_News 也做成“干净的标准 JSON”
         ctx.Raw_News = {
