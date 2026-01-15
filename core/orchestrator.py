@@ -2,9 +2,12 @@
 from __future__ import annotations
 import asyncio
 from core.schemas import Context
-from agents.kline_keypoints_agent import run_kline_keypoints_agent
 from collectors.tushare_collector import run_tushare_collector
 from collectors.rss_news_collector import run_rss_news_collector
+from collectors.core_data_collector import run_core_data_collector
+from collectors.kline_data_collector import run_kline_data_collector
+from collectors.news_collector import run_news_collector
+from collectors.other_data_collector import run_other_data_collector
 from extractors.data_keypoint_extractor import run_data_keypoint_extractor  # PR-2 新增
 from core.aggregator import run_data_aggregator  # PR-5 新增：数据聚合器
 from agents.analyst_agent import run_analyst_agent
@@ -28,11 +31,17 @@ async def run_pipeline(ctx: Context) -> Context:
     ]
     await asyncio.gather(*tasks)
 
+    # Stage5：Phase B 并行（纯加工，各写各字段，避免互相覆盖）
+    phase_b_tasks = [
+        _safe_run("core_data_collector", run_core_data_collector(ctx), ctx),
+        _safe_run("kline_data_collector", run_kline_data_collector(ctx), ctx),
+        _safe_run("news_collector", run_news_collector(ctx), ctx),
+        _safe_run("other_data_collector", run_other_data_collector(ctx), ctx),
+    ]
+    await asyncio.gather(*phase_b_tasks)
+
     # PR-2 新增：第二阶段串行提取硬证据（纯 Python，很快）
     ctx = await _safe_run("data_keypoint_extractor", run_data_keypoint_extractor(ctx), ctx)
-
-    # PR-2 调整：第三阶段串行跑 keypoint（后续 PR-3 会让它消费 KLineDataKeyPoints）
-    ctx = await _safe_run("kline_keypoints", run_kline_keypoints_agent(ctx), ctx)
 
     # PR-5 新增：第四阶段串行聚合数据（标准化三个数据源）
     ctx = await _safe_run("data_aggregator", run_data_aggregator(ctx), ctx)

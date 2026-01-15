@@ -60,7 +60,8 @@ def parse_args():
     
     # 阶段二数据抓取时间长度
     p.add_argument("--news_lookback_days", type=int, default=30)
-    p.add_argument("--tushare_lookback_trading_days", type=int, default=10)
+    p.add_argument("--tushare_lookback_trading_days", type=int, default=14)
+    p.add_argument("--tushare_flash_news_lookback_days", type=int, default=30)
 
     return p.parse_args()
 
@@ -113,10 +114,49 @@ async def process_single_stock(payload: InputPayload, stock_idx: int = None) -> 
         print(f"\n🗂 开始备份到: {backup_dir}")
         print(f"📌 文件前缀: {extract_pure_code(payload.stock_code)}_{timestamp}_")
 
-        # 1) 新闻原始数据
-        if ctx.Raw_News is not None:
-            save_json_with_prefix(backup_dir, "Raw_News.json", ctx.Raw_News,
-                                payload.stock_code, timestamp)
+        # 1) 新闻（阶段3：不回退）
+        if getattr(ctx, "RSS_Raw_News", None) is not None:
+            save_json_with_prefix(backup_dir, "RSS_Raw_News.json",
+                                ctx.RSS_Raw_News, payload.stock_code, timestamp)
+
+        if getattr(ctx, "Collected_News", None) is not None:
+            save_json_with_prefix(backup_dir, "Collected_News.json",
+                                ctx.Collected_News, payload.stock_code, timestamp)
+
+        # 1.1) 研报/Other Data（阶段4）
+        if getattr(ctx, "Raw_Other_Data", None) is not None:
+            save_json_with_prefix(backup_dir, "Raw_Other_Data.json",
+                                ctx.Raw_Other_Data, payload.stock_code, timestamp)
+
+        if getattr(ctx, "Collected_Other_Data", None) is not None:
+            save_json_with_prefix(backup_dir, "Collected_Other_Data.json",
+                                ctx.Collected_Other_Data, payload.stock_code, timestamp)
+
+        # 1.2) Flash News Raw（阶段5 best-effort）
+        if getattr(ctx, "Raw_Flash_News", None) is not None:
+            save_json_with_prefix(backup_dir, "Raw_Flash_News.json",
+                                ctx.Raw_Flash_News, payload.stock_code, timestamp)
+
+        # 2) Tushare Raw（Range + K线 Raw，全量可复盘）
+        if getattr(ctx, "Raw_Tushare_Daily_Basic_Range", None) is not None:
+            save_json_with_prefix(backup_dir, "Raw_Tushare_Daily_Basic_Range.json",
+                                ctx.Raw_Tushare_Daily_Basic_Range, payload.stock_code, timestamp)
+
+        if getattr(ctx, "Raw_Tushare_Stk_Factor_Pro_Range", None) is not None:
+            save_json_with_prefix(backup_dir, "Raw_Tushare_Stk_Factor_Pro_Range.json",
+                                ctx.Raw_Tushare_Stk_Factor_Pro_Range, payload.stock_code, timestamp)
+
+        if getattr(ctx, "Raw_Kline_Intraday_30min", None) is not None:
+            save_json_with_prefix(backup_dir, "Raw_Kline_Intraday_30min.json",
+                                ctx.Raw_Kline_Intraday_30min, payload.stock_code, timestamp)
+
+        if getattr(ctx, "Raw_Kline_5days_1hour", None) is not None:
+            save_json_with_prefix(backup_dir, "Raw_Kline_5days_1hour.json",
+                                ctx.Raw_Kline_5days_1hour, payload.stock_code, timestamp)
+
+        if getattr(ctx, "Raw_Kline_120days_daily", None) is not None:
+            save_json_with_prefix(backup_dir, "Raw_Kline_120days_daily.json",
+                                ctx.Raw_Kline_120days_daily, payload.stock_code, timestamp)
 
         # 2) Tushare 对齐数据（给分析师Agent用，10日历史对齐数据）
         if getattr(ctx, "Analyst_Aligned_10D", None) is not None:
@@ -138,17 +178,7 @@ async def process_single_stock(payload: InputPayload, stock_idx: int = None) -> 
             save_json_with_prefix(backup_dir, "AggregatedData.json",
                                 ctx.AggregatedData, payload.stock_code, timestamp)
 
-        # 5) K线关键点分析（JSON + Markdown）
-        if ctx.Raw_KeyPoint_Analysis is not None:
-            save_json_with_prefix(backup_dir, "Raw_KeyPoint_Analysis.json",
-                                ctx.Raw_KeyPoint_Analysis, payload.stock_code, timestamp)
-            save_markdown_backup(backup_dir, "Raw_KeyPoint_Analysis",
-                               ctx.Raw_KeyPoint_Analysis, payload.stock_code, timestamp)
-
-        # 6) KeyPoint Agent 输入内容备份（PR-3 新增，用于复现分析过程）
-        if ctx.InputContent_kline_keypoints_agent is not None:
-            save_json_with_prefix(backup_dir, "InputContent_kline_keypoints_agent.json",
-                                ctx.InputContent_kline_keypoints_agent, payload.stock_code, timestamp)
+        # 5) （已移除）K线关键点分析 Agent：不再备份 Raw_KeyPoint_Analysis / InputContent_kline_keypoints_agent
 
         # 7) 原始K线图文件拷贝（带前缀）
         copy_with_prefix(payload.day_Line, backup_dir, payload.stock_code, timestamp)
@@ -295,6 +325,7 @@ async def main_async():
         one_twenty_days_KLine=args.one_twenty_days_KLine,
         news_lookback_days=args.news_lookback_days,
         tushare_lookback_trading_days=args.tushare_lookback_trading_days,
+        tushare_flash_news_lookback_days=args.tushare_flash_news_lookback_days,
     )
     
     # 如果没有手动指定图片，自动查找

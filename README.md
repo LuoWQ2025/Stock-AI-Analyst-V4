@@ -7,7 +7,7 @@
 Windows PowerShell：
 
 ```powershell
-cd "C:\Users\luowe\Desktop\GenAI\stock_multi_agent_V2 Beta"
+cd "C:\Users\luowe\Desktop\GenAI\stock_multi_agent_V3 Beta"
 pip install -r requirements.txt
 
 # 二选一：推荐用 .env；或临时在当前终端设置环境变量
@@ -37,13 +37,14 @@ python main.py --stock_name "润泽科技" --stock_code "300442.SZ" --end_date "
 # python main.py --batch inputs/batch_config_260105.csv --max-concurrent 3
 ```
 
-- 并行采集：Tushare 区间数据（并对齐成分析师可用的 10 日对齐表）+ Google News RSS 新闻
-- 硬证据提取：用纯 Python 从数据里提炼 K 线关键统计（`KLineDataKeyPoints`）与拟合数据（`KLine_Fitting_Data`）
-- 多模态/文本研判：KeyPoint Agent（可用图也可缺图）输出 `Raw_KeyPoint_Analysis`；数据聚合器标准化输入后，Analyst Agent 输出内部复盘稿 `Raw_Market_Analysis`
+- 并行采集（Phase A）：Tushare 7 类 Raw（区间数据/K线/快讯/研报）+ RSS Raw 新闻
+- 并行加工（Phase B）：把 Raw 加工成分析师可用的 `Analyst_Aligned_10D`、`KLine_Fitting_Data`、`Collected_News`、`Collected_Other_Data`
+- 硬证据提取：用纯 Python 从 `KLine_Fitting_Data` 提炼 `KLineDataKeyPoints`
+- 多模态/文本研判：KeyPoint Agent（可用图也可缺图）输出 `Raw_KeyPoint_Analysis`；极简聚合器打包输入后，Analyst Agent 输出内部复盘稿 `Raw_Market_Analysis`
 - 合规发布：合规 Agent 输出可公开发布版本 `Market_Analysis.final_text`（带免责声明）
 
 当前端到端流程（编排器逻辑）：
-`Tushare + RSS(并行)` → `DataKeyPointExtractor` → `KeyPointAgent` → `DataAggregator` → `AnalystAgent` → `ComplianceAgent`
+`Phase A: Tushare + RSS(并行)` → `Phase B: core/kline/news/other(并行)` → `DataKeyPointExtractor` → `KeyPointAgent` → `DataAggregator` → `AnalystAgent` → `ComplianceAgent`
 
 项目的核心是共享上下文 `Context`（相当于共享内存）：各模块只读写 `ctx`，最终将对外版本写入 `outputs/`，并把全量中间产物备份到 `Backup/`。
 
@@ -93,8 +94,8 @@ python main.py --batch inputs/batch_config_260105.csv --max-concurrent 3
 CSV 列（示例见 `core/batch_utils.py`）：
 
 ```text
-stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
-600519.SH,贵州茅台,20251230,30,10
+stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days,tushare_flash_news_lookback_days
+600519.SH,贵州茅台,20251230,30,14,30
 ```
 
 ### 参数说明（必填 / 可选）
@@ -110,7 +111,8 @@ stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
 - `--model_profile`：模型配置名（默认 `qwen-qvq`）
 	- 常用：`qwen-qvq`（支持图片）、`deepseek-chat`（纯文本）
 - `--news_lookback_days`：新闻回看天数（默认 30）
-- `--tushare_lookback_trading_days`：对齐输出保留最近 N 个交易日（默认 10）
+- `--tushare_lookback_trading_days`：对齐输出保留最近 N 个交易日（默认 14）
+- `--tushare_flash_news_lookback_days`：Tushare 快讯回看天数（默认 30）
 
 可选参数（批量模式）：
 
@@ -146,7 +148,11 @@ clients/
 
 collectors/
 	rss_news_collector.py       # RSS 抓取 + 去重 + 过滤
-	tushare_collector.py        # Tushare 区间拉取 + 对齐输出
+	tushare_collector.py        # Tushare：7 类 Raw 输出（两类 range + 三类 Raw_Kline + Raw_Flash_News + Raw_Other_Data）
+	core_data_collector.py      # Pure：Raw_Tushare_*_Range → Analyst_Aligned_10D
+	kline_data_collector.py     # Pure：Raw_Kline_* → KLine_Fitting_Data
+	news_collector.py           # Pure：RSS_Raw_News + Raw_Flash_News → Collected_News
+	other_data_collector.py     # Pure：Raw_Other_Data → Collected_Other_Data
 
 core/
 	batch_utils.py              # CSV批量配置加载/模板生成
@@ -252,8 +258,8 @@ python main.py --batch inputs/batch_config_260105.csv --max-concurrent 3
 CSV 格式（见 `core/batch_utils.py`）：
 
 ```text
-stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
-600519.SH,贵州茅台,20251230,30,10
+stock_code,stock_name,end_date,model_profile,news_lookback_days,tushare_lookback_trading_days,tushare_flash_news_lookback_days
+600519.SH,贵州茅台,20251230,qwen-qvq,30,14,30
 ```
 
 ---
@@ -264,18 +270,19 @@ stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
 
 ### 3.1 流程顺序
 
-1) 第一阶段（并行，`asyncio.gather`）
-	 - `collectors/tushare_collector.py` → `ctx.Raw_Tushare_*` + `ctx.Analyst_Aligned_10D`
-	 - `collectors/rss_news_collector.py` → `ctx.Raw_News`
-2) 第二阶段（串行，纯 Python，速度快）
-	 - `extractors/data_keypoint_extractor.py` → `ctx.KLine_Fitting_Data` + `ctx.KLineDataKeyPoints`
-3) 第三阶段（串行，多模态）
+1) Phase A（并行，外部 IO，`asyncio.gather`）
+	 - `collectors/tushare_collector.py` → 各类 Raw（Range/K线/Flash/研报等）
+	 - `collectors/rss_news_collector.py` → `ctx.RSS_Raw_News`
+2) Phase B（并行，纯加工，`asyncio.gather`）
+	 - `collectors/core_data_collector.py` → `ctx.Analyst_Aligned_10D`
+	 - `collectors/kline_data_collector.py` → `ctx.KLine_Fitting_Data`
+	 - `collectors/news_collector.py` → `ctx.Collected_News`
+	 - `collectors/other_data_collector.py` → `ctx.Collected_Other_Data`
+3) Phase C（串行，依赖链 + LLM）
+	 - `extractors/data_keypoint_extractor.py` → `ctx.KLineDataKeyPoints`
 	 - `agents/kline_keypoints_agent.py` → `ctx.Raw_KeyPoint_Analysis`（同时会记录 KeyPoint Agent 的输入备份）
-4) 第四阶段（串行，数据标准化）
-	 - `core/aggregator.py` → `ctx.AggregatedData`
-5) 第五阶段（串行）
+	 - `core/aggregator.py` → `ctx.AggregatedData`（极简打包）
 	 - `agents/analyst_agent.py` → `ctx.Raw_Market_Analysis`
-6) 第六阶段（串行）
 	 - `agents/compliance_agent.py` → `ctx.Market_Analysis`
 
 ### 3.2 错误处理策略
@@ -299,7 +306,8 @@ stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
 	- `5days_Line`：对外字段名；内部属性名为 `five_days_Line`
 	- `120days_KLine`：对外字段名；内部属性名为 `one_twenty_days_KLine`
 - `news_lookback_days`：新闻回看天数，默认 30
-- `tushare_lookback_trading_days`：对齐输出保留最近 N 个交易日，默认 10
+- `tushare_lookback_trading_days`：对齐输出保留最近 N 个交易日，默认 14
+- `tushare_flash_news_lookback_days`：Tushare 快讯回看天数（自然日），默认 30
 
 ### 4.2 输出：Context（按阶段）
 
@@ -322,7 +330,7 @@ stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
 
 说明：本项目目前“保留原文，不强制 parse JSON”；如果你后续需要稳定结构化消费，建议新增“去代码块 + JSON parse + 校验”。
 
-#### B) 新闻（RSS）→ `ctx.Raw_News`
+#### B) 新闻（RSS 原始）→ `ctx.RSS_Raw_News`
 
 来源：`collectors/rss_news_collector.py`（底层解析见 `clients/rss_client.py`）
 
@@ -343,7 +351,21 @@ stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
 
 去重规则：`title + source + news_time`。同时会过滤雪球来源（`source` 包含 “雪球/xueqiu”）。
 
-#### C) Tushare（区间拉取 + 对齐）
+#### C) 新闻（Collected）→ `ctx.Collected_News`
+
+来源：`collectors/news_collector.py`
+
+顶层结构（dict）：
+
+- `schema_version`: "1.0"
+- `lookback_days`: int
+- `count`: int
+- `items`: list[news]
+- `warnings`: list[str]
+
+说明：下游（聚合器/分析师 Agent）只读取 `Collected_News`，不回退旧字段。
+
+#### D) Tushare（区间拉取 + 对齐）
 
 来源：`collectors/tushare_collector.py`（底层 API 调用见 `clients/tushare_client.py`）
 
@@ -359,10 +381,15 @@ stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
 	 - `api_name`: "stk_factor_pro"
 	 - 其余结构类似（字段串见 `STK_FACTOR_PRO_FIELDS`）
 
-3) 兼容旧字段：`ctx.Raw_Tushare_Daily_Data`
-	 - 若 `daily_basic` 有返回，会取 `Raw_Tushare_Daily_Basic_Range.records` 的最后一条作为“最新单日快照”
 
-4) 给分析师使用的对齐数据：`ctx.Analyst_Aligned_10D`
+3) K线 Raw（用于后续拟合/硬证据/复现；分钟线可能因权限缺失为空）：
+	 - `ctx.Raw_Kline_Intraday_30min`
+	 - `ctx.Raw_Kline_5days_1hour`
+	 - `ctx.Raw_Kline_120days_daily`
+
+4) 快讯 Raw（best-effort，可能为空）：`ctx.Raw_Flash_News`
+
+5) 给分析师使用的对齐数据：`ctx.Analyst_Aligned_10D`（由 `collectors/core_data_collector.py` 从 Raw range 生成）
 	 - `trade_dates`: list[str]（YYYYMMDD）
 	 - `rows`: list[{ trade_date, daily_basic, stk_factor_pro }]
 		 - `daily_basic`：来自 daily_basic 的裁剪版（去掉 `ts_code/turnover_rate/turnover_rate_f`）
@@ -426,7 +453,16 @@ stock_code,stock_name,end_date,news_lookback_days,tushare_lookback_trading_days
 
 会写入（视阶段是否产出而定）：
 
-- `{code}_{ts}_Raw_News.json`
+- `{code}_{ts}_RSS_Raw_News.json`
+- `{code}_{ts}_Collected_News.json`
+- `{code}_{ts}_Raw_Flash_News.json`
+- `{code}_{ts}_Raw_Tushare_Daily_Basic_Range.json`
+- `{code}_{ts}_Raw_Tushare_Stk_Factor_Pro_Range.json`
+- `{code}_{ts}_Raw_Kline_Intraday_30min.json`
+- `{code}_{ts}_Raw_Kline_5days_1hour.json`
+- `{code}_{ts}_Raw_Kline_120days_daily.json`
+- `{code}_{ts}_Raw_Other_Data.json`
+- `{code}_{ts}_Collected_Other_Data.json`
 - `{code}_{ts}_Analyst_Aligned_10D.json`
 - `{code}_{ts}_KLine_Fitting_Data.json`
 - `{code}_{ts}_KLineDataKeyPoints.json`

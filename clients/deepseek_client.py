@@ -97,8 +97,13 @@ def call_deepseek(
             chunks = []
             for chunk in response:
                 delta = chunk.choices[0].delta
-                if delta.content:
-                    chunks.append(delta.content)
+                # DeepSeek 可能将输出拆分到 content / reasoning_content
+                content = getattr(delta, "content", None)
+                reasoning = getattr(delta, "reasoning_content", None)
+                if content:
+                    chunks.append(content)
+                elif reasoning:
+                    chunks.append(reasoning)
             
             out["text"] = "".join(chunks).strip() if chunks else ""
             out["status"] = "success"

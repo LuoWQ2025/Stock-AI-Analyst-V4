@@ -22,6 +22,40 @@ STK_FACTOR_PRO_FIELDS = (
 )
 
 
+# Stage5：快讯/资讯（best-effort；接口字段可能因账号/版本不同）
+FLASH_NEWS_FIELDS = "datetime,title,content,source,url"
+
+
+# Stage4：券商研报（Other Data）字段（best-effort；不同账号/版本可能返回字段略有差异）
+# 说明：以下新增的预测字段可能因接口/权限/版本差异返回为空（允许为空值）。
+# - quarter: 预测报告期
+# - op_rt: 预测营业收入（万元）
+# - op_pr: 预测营业利润（万元）
+# - tp: 预测利润总额（万元）
+# - np: 预测净利润（万元）
+# - eps: 预测每股收益（元）
+# - pe: 预测市盈率
+# - max_price: 预测最高目标价
+# - min_price: 预测最低目标价
+BROKER_REPORT_FIELDS = (
+    "ts_code,report_date,rpt_date,ann_date,pub_date,org_name,author,title,summary,"
+    "rating,grade,report_type,url,"
+    "quarter,op_rt,op_pr,tp,np,eps,pe,max_price,min_price"
+)
+
+SELL_SIDE_FORECAST_FIELDS = (
+    "quarter",
+    "op_rt",
+    "op_pr",
+    "tp",
+    "np",
+    "eps",
+    "pe",
+    "max_price",
+    "min_price",
+)
+
+
 def _tail_sorted_by_trade_date(df, limit: int):
     if df is None or df.empty:
         return df
@@ -34,21 +68,25 @@ async def run_tushare_collector(ctx: Context) -> Context:
     ts_code = ctx.input.stock_code                  # 例如 600519.SH
     end_date_input = ctx.input.end_date             # 可能 YYYY-MM-DD 或 YYYYMMDD
 
-    try:
-        # 1) 规范化日期为 YYYYMMDD（tushare需要）
-        end_date = _to_yyyymmdd(end_date_input)
+    # 先做日期规范化，确保后续 raw K 线逻辑也可用
+    end_date = _to_yyyymmdd(end_date_input)
 
-        # 2) 25日范围拉取（自然日，不查交易日历）
+    try:
+        # 1) daily_basic：25日范围拉取（自然日，不查交易日历）
         lookback_calendar_days = 25
-        start_date = (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=lookback_calendar_days)).strftime("%Y%m%d")
+        start_date_basic = (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=lookback_calendar_days)).strftime("%Y%m%d")
+
+        # 2) stk_factor_pro：为后续 120 日K线趋势指标准备，窗口与 120 日K线一致
+        lookback_calendar_days_factor = 180
+        start_date_factor = (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=lookback_calendar_days_factor)).strftime("%Y%m%d")
 
         # 3) 最多取多少个“交易日数据组”（上限，不是固定值）
-        max_trading_days = int(getattr(ctx.input, "tushare_lookback_trading_days", 10) or 10)
+        max_trading_days = int(getattr(ctx.input, "tushare_lookback_trading_days", 14) or 14)
 
         # ---- daily_basic range ----
         df_basic_all = fetch_daily_basic_range(
             ts_code=ts_code,
-            start_date=start_date,
+            start_date=start_date_basic,
             end_date=end_date,
             fields=DAILY_BASIC_FIELDS,
         )
@@ -63,7 +101,7 @@ async def run_tushare_collector(ctx: Context) -> Context:
             "end_date_input": end_date_input,
             "end_date_yyyymmdd": end_date,
             "request_params": {
-                "start_date": start_date,
+                "start_date": start_date_basic,
                 "end_date": end_date,
                 "lookback_calendar_days": lookback_calendar_days,
                 "max_trading_days": max_trading_days,
@@ -78,12 +116,15 @@ async def run_tushare_collector(ctx: Context) -> Context:
         # ---- stk_factor_pro range ----
         df_factor_all = fetch_stk_factor_pro_range(
             ts_code=ts_code,
-            start_date=start_date,
+            start_date=start_date_factor,
             end_date=end_date,
             fields=STK_FACTOR_PRO_FIELDS,
         )
 
-        df_factor = _tail_sorted_by_trade_date(df_factor_all, max_trading_days)
+        # 注意：此处不再 tail 到 max_trading_days（默认 14），以确保覆盖 120 个交易日
+        df_factor = df_factor_all
+        if df_factor is not None and not df_factor.empty and "trade_date" in df_factor.columns:
+            df_factor = df_factor.sort_values("trade_date", ascending=True).reset_index(drop=True)
         factor_records = df_factor.to_dict(orient="records") if df_factor is not None and not df_factor.empty else []
 
         ctx.Raw_Tushare_Stk_Factor_Pro_Range = {
@@ -93,9 +134,9 @@ async def run_tushare_collector(ctx: Context) -> Context:
             "end_date_input": end_date_input,
             "end_date_yyyymmdd": end_date,
             "request_params": {
-                "start_date": start_date,
+                "start_date": start_date_factor,
                 "end_date": end_date,
-                "lookback_calendar_days": lookback_calendar_days,
+                "lookback_calendar_days": lookback_calendar_days_factor,
                 "max_trading_days": max_trading_days,
             },
             "fields": STK_FACTOR_PRO_FIELDS,
@@ -105,94 +146,7 @@ async def run_tushare_collector(ctx: Context) -> Context:
         if len(factor_records) == 0:
             ctx.Raw_Tushare_Stk_Factor_Pro_Range["error"] = "stk_factor_pro returned empty within lookback range"
 
-        # 兼容旧字段：仍保留一个“最新交易日单日快照”给旧prompt/旧备份使用
-        if len(basic_records) > 0:
-            latest = basic_records[-1]
-            ctx.Raw_Tushare_Daily_Data = {
-                "schema_version": "1.0",
-                "api_name": "daily_basic",
-                "ts_code": ts_code,
-                "end_date_input": end_date_input,
-                "end_date_yyyymmdd": end_date,
-                "request_params": {
-                    "start_date": latest.get("trade_date"),
-                    "end_date": latest.get("trade_date"),
-                },
-                "fields": DAILY_BASIC_FIELDS,
-                "count": 1,
-                "records": [latest],
-            }
-        else:
-            ctx.Raw_Tushare_Daily_Data = {
-                "schema_version": "1.0",
-                "api_name": "daily_basic",
-                "ts_code": ts_code,
-                "end_date_input": end_date_input,
-                "end_date_yyyymmdd": end_date,
-                "fields": DAILY_BASIC_FIELDS,
-                "count": 0,
-                "records": [],
-                "error": "daily_basic returned empty within lookback range",
-            }
-
-        # ---- 给分析师Agent的对齐JSON（标准JSON，按 trade_date 升序）----
-        factor_map = {r.get("trade_date"): r for r in factor_records if r.get("trade_date")}
-        trade_dates = [r.get("trade_date") for r in basic_records if r.get("trade_date")]
-        rows = []
-
-        for r in basic_records:
-            td = r.get("trade_date")
-            if not td:
-                continue
-
-            # daily_basic：仅对齐输出裁剪（Raw不裁剪）
-            daily_basic_clean = dict(r)
-            daily_basic_clean.pop("ts_code", None)
-            daily_basic_clean.pop("turnover_rate", None)
-            daily_basic_clean.pop("turnover_rate_f", None)
-
-            # stk_factor_pro：允许缺失；对齐输出去掉 ts_code（避免重复）
-            factor = factor_map.get(td)
-            factor_clean = None
-            if isinstance(factor, dict):
-                factor_clean = dict(factor)
-                factor_clean.pop("ts_code", None)
-
-            rows.append({
-                "trade_date": td,
-                "daily_basic": daily_basic_clean,
-                "stk_factor_pro": factor_clean,
-            })
-
-        rows.sort(key=lambda x: x.get("trade_date", ""))
-        trade_dates_sorted = sorted(set(trade_dates))
-
-        warnings = []
-        if len(trade_dates_sorted) < max_trading_days:
-            warnings.append("获取信息不足10条")
-
-        ctx.Analyst_Aligned_10D = {
-            "schema_version": "1.0",
-            "end_date_yyyymmdd": end_date,
-            "lookback_calendar_days": lookback_calendar_days,
-            "max_trading_days": max_trading_days,
-            "basis": "daily_basic",
-            "trade_dates": trade_dates_sorted,
-            "rows": rows,
-            "warnings": warnings,
-        }
-
     except Exception as e:
-        ctx.Raw_Tushare_Daily_Data = {
-            "schema_version": "1.0",
-            "api_name": "daily_basic",
-            "ts_code": ts_code,
-            "end_date_input": end_date_input,
-            "fields": DAILY_BASIC_FIELDS,
-            "count": 0,
-            "records": [],
-            "error": f"{type(e).__name__}: {e}",
-        }
         ctx.Raw_Tushare_Daily_Basic_Range = {
             "schema_version": "1.0",
             "api_name": "daily_basic",
@@ -213,25 +167,162 @@ async def run_tushare_collector(ctx: Context) -> Context:
             "records": [],
             "error": f"{type(e).__name__}: {e}",
         }
-        ctx.Analyst_Aligned_10D = {
-            "schema_version": "1.0",
-            "end_date_yyyymmdd": _to_yyyymmdd(end_date_input),
-            "lookback_calendar_days": 25,
-            "max_trading_days": int(getattr(ctx.input, "tushare_lookback_trading_days", 10) or 10),
-            "basis": "daily_basic",
-            "trade_dates": [],
-            "rows": [],
-            "warnings": ["获取信息不足10条"],
-        }
         ctx.errors.append(f"[tushare_range] {type(e).__name__}: {e}")
 
-    # ========== PR-2 新增：KLine Fitting Data（分离分钟线和日线调用，容错处理） ==========
+    # ========== Stage5：Flash News Raw（best-effort；不让流水线中断） ==========
+    try:
+        from clients.tushare_client import fetch_flash_news_range
+
+        lookback_days = int(getattr(ctx.input, "tushare_flash_news_lookback_days", 30) or 30)
+        start_date_flash = (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=lookback_days)).strftime("%Y%m%d")
+
+        df_flash = fetch_flash_news_range(
+            ts_code=ts_code,
+            start_date=start_date_flash,
+            end_date=end_date,
+            fields=FLASH_NEWS_FIELDS,
+            # Raw 语义：不做本地关键词过滤（避免误过滤导致看起来“接口为空”）
+            keyword=None,
+        )
+
+        records = df_flash.to_dict(orient="records") if df_flash is not None and not df_flash.empty else []
+
+        attrs = getattr(df_flash, "attrs", {}) if df_flash is not None else {}
+        used_params = attrs.get("_tushare_news_used_params")
+        used_ts_code = attrs.get("_tushare_news_used_ts_code")
+        used_fields = attrs.get("_tushare_news_used_fields")
+
+        ctx.Raw_Flash_News = {
+            "schema_version": "1.0",
+            "api_name": "news",
+            "ts_code": ts_code,
+            "end_date_input": end_date_input,
+            "end_date_yyyymmdd": end_date,
+            "request_params": {
+                "start_date": start_date_flash,
+                "end_date": end_date,
+                "lookback_days": lookback_days,
+                "keyword": None,
+            },
+            "fields": FLASH_NEWS_FIELDS,
+            "count": len(records),
+            "records": records,
+            "warnings": [],
+        }
+        if len(records) == 0:
+            ctx.Raw_Flash_News["error"] = "news returned empty within lookback range (or not available)"
+
+    except Exception as e:
+        ctx.Raw_Flash_News = {
+            "schema_version": "1.0",
+            "api_name": "news",
+            "ts_code": ts_code,
+            "end_date_input": end_date_input,
+            "end_date_yyyymmdd": end_date,
+            "request_params": {
+                "end_date": end_date,
+                "lookback_days": int(getattr(ctx.input, "tushare_flash_news_lookback_days", 30) or 30),
+            },
+            "fields": FLASH_NEWS_FIELDS,
+            "count": 0,
+            "records": [],
+            "warnings": [],
+            "error": f"{type(e).__name__}: {e}",
+        }
+        ctx.errors.append(f"[flash_news_raw] {type(e).__name__}: {e}")
+
+    # ========== Stage4：Other Data Raw（券商研报，近半年，原始列表为主） ==========
+    try:
+        from clients.tushare_client import calc_start_date_by_days, fetch_broker_reports_range, fetch_other_data_range
+
+        lookback_days = 180
+        start_date_reports = calc_start_date_by_days(end_date, lookback_days)
+
+        other_api = str(getattr(ctx.input, "tushare_other_data_api_name", "report_rc") or "report_rc").strip()
+        other_fields_input = getattr(ctx.input, "tushare_other_data_fields", None)
+        other_fields = str(other_fields_input).strip() if other_fields_input else None
+
+        # 兼容默认研报：不给 fields 时，使用本项目已验证过的字段集合
+        if other_api == "report_rc" and not other_fields:
+            other_fields = BROKER_REPORT_FIELDS
+
+        if other_api == "report_rc":
+            df_reports = fetch_broker_reports_range(
+                ts_code=ts_code,
+                start_date=start_date_reports,
+                end_date=end_date,
+                fields=other_fields,
+            )
+        else:
+            # 非研报 endpoint：不强行套用研报字段，避免 fields 不匹配
+            df_reports = fetch_other_data_range(
+                other_api,
+                ts_code=ts_code,
+                start_date=start_date_reports,
+                end_date=end_date,
+                fields=other_fields,
+            )
+
+        # 确保 records 中包含预测字段（允许为空值），便于下游统一解析。
+        if df_reports is not None:
+            for col in SELL_SIDE_FORECAST_FIELDS:
+                if col not in df_reports.columns:
+                    df_reports[col] = None
+
+        report_records = df_reports.to_dict(orient="records") if df_reports is not None and not df_reports.empty else []
+
+        ctx.Raw_Other_Data = {
+            "schema_version": "1.0",
+            "api_name": other_api,
+            "ts_code": ts_code,
+            "end_date_input": end_date_input,
+            "end_date_yyyymmdd": end_date,
+            "request_params": {
+                "start_date": start_date_reports,
+                "end_date": end_date,
+                "lookback_days": lookback_days,
+            },
+            "fields": other_fields,
+            "count": len(report_records),
+            "records": report_records,
+            "warnings": [],
+        }
+        if len(report_records) == 0:
+            ctx.Raw_Other_Data["error"] = f"{other_api} returned empty within lookback range"
+
+    except Exception as e:
+        ctx.Raw_Other_Data = {
+            "schema_version": "1.0",
+            "api_name": str(getattr(ctx.input, "tushare_other_data_api_name", "report_rc") or "report_rc").strip(),
+            "ts_code": ts_code,
+            "end_date_input": end_date_input,
+            "end_date_yyyymmdd": end_date,
+            "request_params": {
+                "end_date": end_date,
+                "lookback_days": 180,
+            },
+            "fields": BROKER_REPORT_FIELDS,
+            "count": 0,
+            "records": [],
+            "warnings": [],
+            "error": f"{type(e).__name__}: {e}",
+        }
+        ctx.errors.append(f"[other_data_raw] {type(e).__name__}: {e}")
+
+    # ========== Stage2：K线 Raw 化（分离分钟线和日线调用，容错处理） ==========
     
     # 初始化结果容器
     intraday_30min_records = []
     days_1hour_records = []
     days_120d_records = []
-    kline_warnings = []
+
+    intraday_warnings = []
+    five_days_warnings = []
+    days_120d_warnings = []
+
+    intraday_error = None
+    five_days_error = None
+    days_120d_error = None
     
     # 🔹 第一部分：120 日日K线（使用 pro.daily，不受分钟线权限限制）
     try:
@@ -243,68 +334,103 @@ async def run_tushare_collector(ctx: Context) -> Context:
         days_120d_records = df_120d_tail.to_dict(orient="records") if df_120d_tail is not None and not df_120d_tail.empty else []
         
         if len(days_120d_records) < 120:
-            kline_warnings.append(f"120日日K不足（仅 {len(days_120d_records)} 根）")
+            days_120d_warnings.append(f"120日日K不足（仅 {len(days_120d_records)} 根）")
         elif len(days_120d_records) == 0:
-            kline_warnings.append("120日日K为空")
+            days_120d_warnings.append("120日日K为空")
     
     except Exception as e:
-        kline_warnings.append(f"120日K线获取失败: {type(e).__name__}: {e}")
+        days_120d_error = f"{type(e).__name__}: {e}"
+        days_120d_warnings.append(f"120日K线获取失败: {days_120d_error}")
         ctx.errors.append(f"[kline_fitting_120d] {type(e).__name__}: {e}")
     
     # 🔹 第二部分：分钟线（需要高级权限，可能失败）
+    # 重要：将两类分钟线拆成两次独立调用，避免一个接口异常导致另一段未执行。
+
+    # 2.1) 日内 30 分钟K线
     try:
-        from clients.tushare_client import fetch_intraday_30min, fetch_5days_1hour
-        
-        # 日内 30 分钟K线
+        from clients.tushare_client import fetch_intraday_30min
+
         df_30min = fetch_intraday_30min(ts_code, end_date)
         intraday_30min_records = df_30min.to_dict(orient="records") if df_30min is not None and not df_30min.empty else []
-        
+
         if len(intraday_30min_records) == 0:
-            kline_warnings.append("日内 30min K线为空")
-        
-        # 5 日 1 小时K线
+            intraday_warnings.append("日内 30min K线为空")
+
+    except Exception as e:
+        error_msg = str(e)
+        if "每天最多访问该接口" in error_msg or "权限" in error_msg:
+            intraday_error = "权限不足（需积分≥2000）"
+            intraday_warnings.append("⚠️ 30min 分钟线接口权限不足（需积分≥2000），已跳过日内30minK线")
+        else:
+            intraday_error = f"{type(e).__name__}: {e}"
+            intraday_warnings.append(f"30min 分钟线获取失败: {intraday_error}")
+        ctx.errors.append(f"[kline_fitting_30min] {type(e).__name__}: {e}")
+
+    # 2.2) 5 日 1 小时K线
+    try:
+        from clients.tushare_client import fetch_5days_1hour
+
         start_5d = (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=10)).strftime("%Y%m%d")
         df_1hour = fetch_5days_1hour(ts_code, start_5d, end_date)
         days_1hour_records = df_1hour.to_dict(orient="records") if df_1hour is not None and not df_1hour.empty else []
-        
-        if len(days_1hour_records) < 20:
-            kline_warnings.append(f"5日 1h K线不足（仅 {len(days_1hour_records)} 根）")
-    
+
+        if len(days_1hour_records) == 0:
+            five_days_warnings.append("5日 1h K线为空")
+        elif len(days_1hour_records) < 20:
+            five_days_warnings.append(f"5日 1h K线不足（仅 {len(days_1hour_records)} 根）")
+
     except Exception as e:
-        # 分钟线失败时，给出友好提示
         error_msg = str(e)
         if "每天最多访问该接口" in error_msg or "权限" in error_msg:
-            kline_warnings.append("⚠️ 分钟线接口权限不足（需积分≥2000），已跳过日内和5日K线")
+            five_days_error = "权限不足（需积分≥2000）"
+            five_days_warnings.append("⚠️ 5日1h 分钟线接口权限不足（需积分≥2000），已跳过5日1hK线")
         else:
-            kline_warnings.append(f"分钟线获取失败: {type(e).__name__}: {e}")
-        ctx.errors.append(f"[kline_fitting_mins] {type(e).__name__}: {e}")
-    
-    # 🔹 组装最终输出
-    ctx.KLine_Fitting_Data = {
+            five_days_error = f"{type(e).__name__}: {e}"
+            five_days_warnings.append(f"5日1h 分钟线获取失败: {five_days_error}")
+        ctx.errors.append(f"[kline_fitting_1hour] {type(e).__name__}: {e}")
+
+    start_5d_final = (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=10)).strftime("%Y%m%d")
+    start_120d_final = (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=180)).strftime("%Y%m%d")
+
+    ctx.Raw_Kline_Intraday_30min = {
         "schema_version": "1.0",
         "ts_code": ts_code,
         "end_date_yyyymmdd": end_date,
-        "intraday_30min": {
-            "trade_date": end_date,
-            "freq": "30min",
-            "count": len(intraday_30min_records),
-            "records": intraday_30min_records,
-        },
-        "5days_1hour": {
-            "start_date": (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=10)).strftime("%Y%m%d"),
-            "end_date": end_date,
-            "freq": "60min",
-            "count": len(days_1hour_records),
-            "records": days_1hour_records,
-        },
-        "120days_daily": {
-            "start_date": (datetime.strptime(end_date, "%Y%m%d") - timedelta(days=180)).strftime("%Y%m%d"),
-            "end_date": end_date,
-            "freq": "daily",
-            "count": len(days_120d_records),
-            "records": days_120d_records,
-        },
-        "warnings": kline_warnings,
+        "trade_date": end_date,
+        "freq": "30min",
+        "count": len(intraday_30min_records),
+        "records": intraday_30min_records,
+        "warnings": intraday_warnings,
     }
+    if intraday_error:
+        ctx.Raw_Kline_Intraday_30min["error"] = intraday_error
+
+    ctx.Raw_Kline_5days_1hour = {
+        "schema_version": "1.0",
+        "ts_code": ts_code,
+        "end_date_yyyymmdd": end_date,
+        "start_date": start_5d_final,
+        "end_date": end_date,
+        "freq": "60min",
+        "count": len(days_1hour_records),
+        "records": days_1hour_records,
+        "warnings": five_days_warnings,
+    }
+    if five_days_error:
+        ctx.Raw_Kline_5days_1hour["error"] = five_days_error
+
+    ctx.Raw_Kline_120days_daily = {
+        "schema_version": "1.0",
+        "ts_code": ts_code,
+        "end_date_yyyymmdd": end_date,
+        "start_date": start_120d_final,
+        "end_date": end_date,
+        "freq": "daily",
+        "count": len(days_120d_records),
+        "records": days_120d_records,
+        "warnings": days_120d_warnings,
+    }
+    if days_120d_error:
+        ctx.Raw_Kline_120days_daily["error"] = days_120d_error
 
     return ctx

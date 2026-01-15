@@ -108,17 +108,23 @@ COMPLIANCE_USER_PROMPT = """
 
 async def run_compliance_agent(ctx: Context) -> Context:
     try:
-        analyst_data = ctx.Raw_Market_Analysis or {}
-        analyst_text = None
+        # 兼容：即使未来 Context 收敛删除 Raw_Market_Analysis 字段，也不应在此处直接 AttributeError 崩溃。
+        analyst_data = getattr(ctx, "Raw_Market_Analysis", None) or {}
+
+        analyst_text: str | None = None
         if isinstance(analyst_data, dict):
             analyst_text = (
-                analyst_data.get("raw_text")
-                or analyst_data.get("final_text")
+                analyst_data.get("final_text")
+                or analyst_data.get("raw_text")
                 or analyst_data.get("text")
+                or analyst_data.get("analysis")
             )
+        elif isinstance(analyst_data, str):
+            analyst_text = analyst_data
 
+        analyst_text = (analyst_text or "").strip()
         if not analyst_text:
-            raise RuntimeError("Raw_Market_Analysis.raw_text is empty")
+            raise RuntimeError("analyst draft text is empty")
 
         result = call_llm(
             model_profile=ctx.input.model_profile,

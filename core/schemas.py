@@ -24,7 +24,14 @@ class InputPayload(BaseModel):
     # 新闻范围可调：默认30天
     news_lookback_days: int = 30
     # Tushare 范围可调：默认end_date当天
-    tushare_lookback_trading_days: int = 10
+    tushare_lookback_trading_days: int = 14
+    # Tushare 快讯范围可调：默认30天（与新闻一致）
+    tushare_flash_news_lookback_days: int = 30
+
+    # Other Data（默认研报 report_rc）；若你确认 doc_id=292 为其它 endpoint，可直接覆盖
+    tushare_other_data_api_name: str = "report_rc"
+    # 可选：指定 fields；为空则不带 fields 调用（避免字段不匹配导致接口报错）
+    tushare_other_data_fields: Optional[str] = None
 
     class Config:
         populate_by_name = True
@@ -89,21 +96,28 @@ class Context(BaseModel):
     input: InputPayload
 
     # 第二步并行三路输出（字段名严格沿用）
-    Raw_KeyPoint_Analysis: Optional[Any] = None
-    Raw_Tushare_Daily_Data: Optional[Any] = None
     # Tushare 25日范围拉取（全字段备份用）
     Raw_Tushare_Daily_Basic_Range: Optional[Any] = None
     Raw_Tushare_Stk_Factor_Pro_Range: Optional[Any] = None
+
+    # Phase A Raw（最终契约占位：阶段1先允许为 None）
+    Raw_Kline_Intraday_30min: Optional[Any] = None
+    Raw_Kline_5days_1hour: Optional[Any] = None
+    Raw_Kline_120days_daily: Optional[Any] = None
+    Raw_Flash_News: Optional[Any] = None
+    Raw_Other_Data: Optional[Any] = None
+    RSS_Raw_News: Optional[Any] = None
+
+    # Phase B Collector（最终契约占位：阶段1先允许为 None）
+    Collected_News: Optional[Any] = None
+    Collected_Other_Data: Optional[Any] = None
     # 给分析师Agent的对齐数据（标准JSON、按日、可直接喂模型）
     Analyst_Aligned_10D: Optional[Any] = None
-    Raw_News: Optional[Any] = None
 
     # PR-2 新增：K线拟合数据（日内 30min + 5日 1h + 120日日K，用于模拟K线图）
     KLine_Fitting_Data: Optional[Any] = None
     # PR-2 新增：从 KLine_Fitting_Data 提取的硬证据
     KLineDataKeyPoints: Optional[Any] = None
-    # PR-3 新增：KeyPoint Agent 的输入内容备份（用于风控审查）
-    InputContent_kline_keypoints_agent: Optional[Any] = None
     # PR-5 新增：数据聚合器输出（整理后的标准化数据，给 Analyst 使用）
     AggregatedData: Optional[Any] = None
 

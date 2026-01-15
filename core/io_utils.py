@@ -24,15 +24,71 @@ def make_default_filename(stock_code: str, end_date: str) -> str:
 
 # core/io_utils.py
 import json
+import math
 import shutil
 from pathlib import Path
 from datetime import datetime
 
 
+def _sanitize_for_json(obj):
+    """将 NaN/Infinity 等不可序列化为标准 JSON 的值转换为 None。
+
+    备注：pandas/numpy 的 to_dict 结果可能包含 numpy 标量与 NaN。
+    这里做一次递归清洗，保证落盘 JSON 可被严格解析。
+    """
+
+    try:
+        import numpy as np  # type: ignore
+
+        numpy_floating = (np.floating,)
+        numpy_integer = (np.integer,)
+        numpy_bool = (np.bool_,)
+    except Exception:
+        numpy_floating = ()
+        numpy_integer = ()
+        numpy_bool = ()
+
+    if obj is None:
+        return None
+
+    if isinstance(obj, bool):
+        return obj
+    if numpy_bool and isinstance(obj, numpy_bool):
+        return bool(obj)
+
+    if isinstance(obj, int):
+        return obj
+    if numpy_integer and isinstance(obj, numpy_integer):
+        return int(obj)
+
+    if isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return None
+        return obj
+    if numpy_floating and isinstance(obj, numpy_floating):
+        v = float(obj)
+        if math.isnan(v) or math.isinf(v):
+            return None
+        return v
+
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(v) for v in obj]
+    if isinstance(obj, tuple):
+        return [_sanitize_for_json(v) for v in obj]
+
+    return obj
+
+
 def save_json(path: str, data) -> str:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    clean = _sanitize_for_json(data)
+    path.write_text(
+        json.dumps(clean, ensure_ascii=False, indent=2, allow_nan=False, default=str),
+        encoding="utf-8",
+    )
     return str(path)
 
 
@@ -94,7 +150,7 @@ def save_json_with_prefix(
     
     full_path.parent.mkdir(parents=True, exist_ok=True)
     full_path.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2),
+        json.dumps(_sanitize_for_json(data), ensure_ascii=False, indent=2, allow_nan=False, default=str),
         encoding="utf-8"
     )
     return str(full_path)

@@ -123,28 +123,8 @@ def test_save_markdown_backup(backup_dir):
             print("❌ Markdown格式可能有问题")
     else:
         print("❌ Markdown生成失败")
-    
-    # 测试用例2: Raw_KeyPoint_Analysis 格式
-    test_data_2 = {
-        "analysis": "## K线关键点分析\n\n关键点1：...",
-        "model": "qwen-vl-max",
-        "generated_at": "2026-01-05 15:28:00"
-    }
-    
-    file_path_2 = save_markdown_backup(
-        backup_dir=backup_dir,
-        base_filename="Raw_KeyPoint_Analysis",
-        data=test_data_2,
-        stock_code="600519.SH",
-        timestamp="260105-1530"
-    )
-    
-    if file_path_2:
-        print(f"✅ Raw_KeyPoint_Analysis.md 已生成")
-    else:
-        print("❌ Markdown生成失败")
-    
-    # 测试用例3: 不含文本字段（应跳过）
+
+    # 测试用例2: 不含文本字段（应跳过）
     test_data_3 = {
         "model": "test-model",
         "no_text_field": True

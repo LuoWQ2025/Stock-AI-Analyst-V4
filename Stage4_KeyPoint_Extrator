@@ -1,0 +1,248 @@
+
+2. **在输出上多加一层「AI 精简视图」**：把核心指标 + 关键信号 + 一两句总结，打包给 AI 用，结构简单、字段稳定、信息密度高
+
+
+## 一、核心设计：增加一个 `ai_compact` 视图
+
+在现有输出结构不变的前提下，新增：
+
+```python
+ctx.KLineDataKeyPoints["ai_compact"] = {
+    "schema_version": "1.0",
+    "daily": { ... },
+    "short_term": { ... },
+    "intraday": { ... },
+    "global_tags_zh": [...]
+}
+```
+
+### 每个 timeframe 只保留 3 类东西：
+
+* **signals**：趋势/风险等离散状态（AI 最爱吃）
+* **key_metrics**：少量关键数值（涨跌幅、位置、振幅等）
+* **summary_zh**：一小段中文总结（直接复用你现有的 explain 字段）
+
+---
+
+## 二、需要新增的函数（可直接复制）
+
+> 建议放在 `_build_intraday_block` 之后 / 文件尾部之前都可以，只要在 `run_data_keypoint_extractor` 调用之前定义好。
+
+```python
+def _build_ai_compact_view(
+    daily_block: Dict[str, Any],
+    short_term_block: Dict[str, Any],
+    intraday_block: Dict[str, Any],
+    end_date_yyyymmdd: Optional[str],
+) -> Dict[str, Any]:
+    """
+    基于现有三个 block，构建一个给 AI 用的精简视图：
+    - 不新增任何计算，只做字段筛选 + 整理
+    - 方便 AI 快速获取“状态 + 关键数字 + 一句话解释”
+    """
+
+    # ---- 日线（120d） ----
+    d_core = daily_block.get("core_metrics") or {}
+    d_sig = daily_block.get("derived_signals") or {}
+    d_exp = daily_block.get("explanations") or {}
+
+    daily_view: Dict[str, Any] = {
+        "timeframe": "1d",
+        "end_date_yyyymmdd": end_date_yyyymmdd,
+        "signals": {
+            "trend_regime": d_sig.get("trend_regime"),
+            "trend_phase": d_sig.get("trend_phase"),
+            "volatility_level": d_sig.get("volatility_level"),
+            "volume_health": d_sig.get("volume_health"),
+            "risk_flag": d_sig.get("risk_flag"),
+        },
+        "key_metrics": {
+            "close_last": d_core.get("close_last"),
+            "ret_20d_pct": d_core.get("ret_20d_pct"),
+            "ret_60d_pct": d_core.get("ret_60d_pct"),
+            "close_pos_120d": d_core.get("close_pos_120d"),
+            "dist_from_120d_high_pct": d_core.get("dist_from_120d_high_pct"),
+            "dist_from_120d_low_pct": d_core.get("dist_from_120d_low_pct"),
+            "atr20_pct": d_core.get("atr20_pct"),
+            "max_drawdown20_pct": d_core.get("max_drawdown20_pct"),
+        },
+        "summary_zh": {
+            # 这里直接复用你原来的三段解释，AI 非常好用
+            "trend": d_exp.get("trend_explain_zh"),
+            "volume": d_exp.get("volume_explain_zh"),
+            "risk": d_exp.get("risk_explain_zh"),
+        },
+        "tags_zh": list(d_exp.get("tags_zh") or []),
+    }
+
+    # ---- 短期（5日1小时） ----
+    s_core = short_term_block.get("core_metrics") or {}
+    s_sig = short_term_block.get("derived_signals") or {}
+    s_exp = short_term_block.get("explanations") or {}
+
+    short_term_view: Dict[str, Any] = {
+        "timeframe": "1h_5d",
+        "end_date_yyyymmdd": end_date_yyyymmdd,
+        "signals": {
+            "hourly_trend": s_sig.get("hourly_trend"),
+            "short_term_position": s_sig.get("short_term_position"),
+            "pullback_quality": s_sig.get("pullback_quality"),
+            "pullback_detected": s_core.get("pullback_detected"),
+        },
+        "key_metrics": {
+            "close_last": s_core.get("close_last"),
+            "close_pos_5d_range": s_core.get("close_pos_5d_range"),
+            "trend_slope_pct_per_bar": s_core.get("trend_slope_pct_per_bar"),
+            "trend_fit_r2": s_core.get("trend_fit_r2"),
+            "max_drawdown_pct_from_peak": s_core.get("max_drawdown_pct_from_peak"),
+        },
+        "summary_zh": {
+            "short_term": s_exp.get("short_term_explain_zh"),
+        },
+        "tags_zh": list(s_exp.get("tags_zh") or []),
+    }
+
+    # ---- 日内（当日30min） ----
+    i_core = intraday_block.get("core_metrics") or {}
+    i_sig = intraday_block.get("derived_signals") or {}
+    i_exp = intraday_block.get("explanations") or {}
+
+    intraday_view: Dict[str, Any] = {
+        "timeframe": "30m_intraday",
+        "end_date_yyyymmdd": end_date_yyyymmdd,
+        "signals": {
+            "gap_type": i_sig.get("gap_type"),
+            "intraday_pattern": i_sig.get("intraday_pattern"),
+            "intraday_mood": i_sig.get("intraday_mood"),
+            "tail_behavior": i_sig.get("tail_behavior"),
+        },
+        "key_metrics": {
+            "gap_pct": i_core.get("gap_pct"),
+            "day_return_pct": i_core.get("day_return_pct"),
+            "intraday_range_pct": i_core.get("intraday_range_pct"),
+            "close_pos_intraday": i_core.get("close_pos_intraday"),
+            "close_vs_vwap_pct": i_core.get("close_vs_vwap_pct"),
+            "spike_event_count": i_core.get("spike_event_count"),
+        },
+        "summary_zh": {
+            "gap": i_exp.get("gap_explain_zh"),
+            "pattern": i_exp.get("pattern_explain_zh"),
+            "spike": i_exp.get("spike_explain_zh"),
+            "tail": i_exp.get("tail_explain_zh"),
+            "mood": i_exp.get("mood_explain_zh"),
+            "summary": i_exp.get("summary_explain_zh"),
+        },
+        "tags_zh": list(i_exp.get("tags_zh") or []),
+    }
+
+    # ---- 全局 tags 汇总（方便 AI 做一句话判断） ----
+    global_tags: List[str] = []
+    for tags in (daily_view["tags_zh"], short_term_view["tags_zh"], intraday_view["tags_zh"]):
+        for t in tags:
+            if t not in global_tags:
+                global_tags.append(t)
+
+    return {
+        "schema_version": "1.0",
+        "daily": daily_view,
+        "short_term": short_term_view,
+        "intraday": intraday_view,
+        "global_tags_zh": global_tags,
+    }
+```
+
+> ✅ 这个函数完全**不增加新计算**，只是从你现有 block 里挑字段、整理成一个更「瘦」但信息密度很高的结构。
+
+---
+
+## 三、在主函数里挂上 `ai_compact` 输出
+
+找到 `run_data_keypoint_extractor` 里面这段成功分支（你原来的代码）：
+
+```python
+        out = _make_base_output(end_date_yyyymmdd=end_date)
+        out["thresholds_used"] = dict(THRESHOLDS_USED)
+        out["data_quality_log"] = data_quality_log
+        out["daily_trend_block"] = daily_block
+        out["short_term_block"] = short_term_block
+        out["intraday_block"] = intraday_block
+        out["evidence_by_block"] = {
+            "daily_trend_block": daily_evidence,
+            "short_term_block": short_term_evidence,
+            "intraday_block": intraday_evidence,
+        }
+        out["warnings"] = fitting_data.get("warnings", []) if isinstance(fitting_data.get("warnings"), list) else []
+
+        ctx.KLineDataKeyPoints = out
+```
+
+**在 `ctx.KLineDataKeyPoints = out` 之前，插入一行：**
+
+```python
+        # 为 AI 提供一个精简、结构化的视图，方便做整体市场状态感知
+        out["ai_compact"] = _build_ai_compact_view(
+            daily_block=daily_block,
+            short_term_block=short_term_block,
+            intraday_block=intraday_block,
+            end_date_yyyymmdd=end_date,
+        )
+
+        ctx.KLineDataKeyPoints = out
+```
+
+---
+
+## 四、可选的小改动：升级 schema_version
+
+不是必须，但推荐你把 `_make_base_output` 里的 schema_version 从 `"3.0"` 升成 `"3.1"`，表示：
+
+> 从 3.1 版本开始，**必然包含 `ai_compact` 视图**。
+
+找到：
+
+```python
+def _make_base_output(end_date_yyyymmdd: Optional[str]) -> Dict[str, Any]:
+    return {
+        "schema_version": "3.0",
+        ...
+    }
+```
+
+改成：
+
+```python
+def _make_base_output(end_date_yyyymmdd: Optional[str]) -> Dict[str, Any]:
+    return {
+        "schema_version": "3.1",  # 新增 ai_compact 视图
+        ...
+    }
+```
+
+这样下游 Prompt 就可以写死：
+
+```json
+- 先看 KLineDataKeyPoints.ai_compact.daily / short_term / intraday
+- 如需更详细信息，再按需查看 daily_trend_block / intraday_block 细节
+```
+
+---
+
+## 五、这次「优化」到底帮你解决了什么？
+
+对照你刚才那几条需求，我总结一下：
+
+### 1）内容提取更高效、有效
+
+* 保留原有**完整量化层**（core_metrics / derived_signals / evidence）。
+* 额外给出一份**精选后的核心子集**（ai_compact）：
+
+  * 每个时间维度只挑关键 5–10 个指标；
+  * 都是对趋势判断最有用的字段；
+  * 不需要 AI 在一大堆数字里翻。
+
+### 2）输出更 AI 友好、利于客观感知市场状态
+
+* `signals`：把你的「趋势/波动/风险/情绪」全部集中成离散标签，AI 特别擅长用来结构化推理。
+* `key_metrics`：给足支撑这些判断的核心数字（涨跌幅、位置、振幅等），防止 AI 空口说白话。
+* `summary_zh`：用你已写好的中文解释，将逻辑写清楚，AI 只需「转述」或「总结」即可。
+* `global_tags_zh`：类似一个“市场状态标签云”，可以让 AI 一眼看出：上升趋势 + 波动中等 + 风险高位 + 日内强势买盘/尾盘买入等。

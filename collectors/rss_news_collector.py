@@ -52,8 +52,8 @@ async def run_rss_news_collector(ctx: Context) -> Context:
         # ✅ 合并后最终封顶 40 条（排除/去重后仍尽量保留最新资讯）
         all_items = all_items[:40]
 
-        # ✅ Raw_News 也做成“干净的标准 JSON”
-        ctx.Raw_News = {
+        # ✅ RSS_Raw_News：Raw RSS 新闻（标准 JSON）
+        ctx.RSS_Raw_News = {
             "schema_version": "1.0",
             "queries": queries,
             "lookback_days": days,
@@ -62,7 +62,7 @@ async def run_rss_news_collector(ctx: Context) -> Context:
         }
 
     except Exception as e:
-        ctx.Raw_News = {
+        ctx.RSS_Raw_News = {
             "schema_version": "1.0",
             "queries": queries,
             "lookback_days": days,
